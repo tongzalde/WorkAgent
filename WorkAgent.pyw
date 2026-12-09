@@ -150,7 +150,9 @@ def set_autostart(enable: bool):
         key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_ALL_ACCESS)
         if enable:
             pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-            exe = f'"{pyw if os.path.exists(pyw) else "pythonw"}" "{os.path.abspath(__file__)}"'
+            run_script = os.path.join(BASE_DIR, "run.pyw")
+            target = run_script if os.path.exists(run_script) else os.path.abspath(__file__)
+            exe = f'"{pyw if os.path.exists(pyw) else "pythonw"}" "{target}"'
             winreg.SetValueEx(key, APP_NAME, 0, winreg.REG_SZ, exe)
         else:
             try: winreg.DeleteValue(key, APP_NAME)
