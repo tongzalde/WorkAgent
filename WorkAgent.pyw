@@ -432,15 +432,15 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _on_drag_end(self, key):
         if self.drag_state["key"] == key:
+            if job := self.drag_state.get("job"):
+                self.after_cancel(job)
             self.drag_state = {"key": None, "idx": None}
             save_data(self.data)
             self._render_by_key(key)
 
-    def _on_drag_motion(self, event, key):
-        if self.drag_state["key"] != key or self.drag_state["idx"] is None:
-            return
+    def _swap_drag_at(self, key, y_root):
         cards = [w for w in self._get_scroll_by_key(key).winfo_children() if hasattr(w, "_orig_idx")]
-        target_pos = next((i for i, c in enumerate(cards) if c.winfo_rooty() <= event.y_root <= c.winfo_rooty() + c.winfo_height()), None)
+        target_pos = next((i for i, c in enumerate(cards) if c.winfo_rooty() <= y_root <= c.winfo_rooty() + c.winfo_height()), None)
         cur_pos = next((i for i, c in enumerate(cards) if c._orig_idx == self.drag_state["idx"]), None)
         if target_pos is not None and cur_pos is not None and target_pos != cur_pos:
             ci, ti = cards[cur_pos]._orig_idx, cards[target_pos]._orig_idx
@@ -451,6 +451,26 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
             for c in cards:
                 c.pack_forget()
                 c.pack(fill="x", pady=6 if key == "docs" else (5 if key == "stash" else 3))
+
+    def _drag_autoscroll(self, key):
+        self.drag_state["job"] = None
+        if self.drag_state["key"] != key or self.drag_state["idx"] is None:
+            return
+        sc = self._get_scroll_by_key(key)
+        top, py = sc.winfo_rooty(), self.winfo_pointery()
+        step = -1 if py < top + 32 else (1 if py > top + sc.winfo_height() - 32 else 0)
+        if step:
+            sc._parent_canvas.yview_scroll(step, "units")
+            self.update_idletasks()
+            self._swap_drag_at(key, py)
+            self.drag_state["job"] = self.after(45, lambda: self._drag_autoscroll(key))
+
+    def _on_drag_motion(self, event, key):
+        if self.drag_state["key"] != key or self.drag_state["idx"] is None:
+            return
+        self._swap_drag_at(key, event.y_root)
+        if not self.drag_state.get("job"):
+            self._drag_autoscroll(key)
     def _card_style(self, key, idx, default_border_w=0, default_border_c=BORDER):
         is_dragging = (self.drag_state["key"] == key and self.drag_state["idx"] == idx)
         if is_dragging:
