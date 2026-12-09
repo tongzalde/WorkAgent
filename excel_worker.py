@@ -59,7 +59,7 @@ def process_inventory_excel(input_path=None, base_dir=None, password="skatjsdkfa
     output_path = os.path.join(save_dir, f"남선알미늄 일일 보유 재고 현황_{today_str}.xlsx")
 
     pythoncom.CoInitialize()
-    excel = win32.gencache.EnsureDispatch("Excel.Application")
+    excel = win32.DispatchEx("Excel.Application")
     excel.Visible = False
     excel.DisplayAlerts = False
     wb = None
