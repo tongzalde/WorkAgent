@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "files": [
+    "WorkAgent.pyw",
+    "work_log.py",
+    "sticky_notes.py",
+    "excel_worker.py"
+  ]
+}
