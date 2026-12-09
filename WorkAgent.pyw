@@ -425,33 +425,32 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _on_drag_start(self, key, idx):
         self.drag_state = {"key": key, "idx": idx}
-        self._render_by_key(key)
+        for w in self._get_scroll_by_key(key).winfo_children():
+            if getattr(w, "_orig_idx", None) == idx:
+                w.configure(fg_color=BG_DRAG, border_width=1.5, border_color=BLUE)
+                break
 
     def _on_drag_end(self, key):
         if self.drag_state["key"] == key:
             self.drag_state = {"key": None, "idx": None}
+            save_data(self.data)
             self._render_by_key(key)
 
     def _on_drag_motion(self, event, key):
         if self.drag_state["key"] != key or self.drag_state["idx"] is None:
             return
-        scroll = self._get_scroll_by_key(key)
-        cards = [w for w in scroll.winfo_children() if isinstance(w, ctk.CTkFrame)]
-        target_idx = None
-        for c in cards:
-            y1 = c.winfo_rooty()
-            y2 = y1 + c.winfo_height()
-            if y1 <= event.y_root <= y2:
-                target_idx = getattr(c, "_orig_idx", None)
-                break
-        cur_idx = self.drag_state["idx"]
-        if target_idx is not None and target_idx != cur_idx:
-            lst = self.data[key]
-            lst[cur_idx], lst[target_idx] = lst[target_idx], lst[cur_idx]
-            self.drag_state["idx"] = target_idx
-            save_data(self.data)
-            self._render_by_key(key)
-
+        cards = [w for w in self._get_scroll_by_key(key).winfo_children() if hasattr(w, "_orig_idx")]
+        target_pos = next((i for i, c in enumerate(cards) if c.winfo_rooty() <= event.y_root <= c.winfo_rooty() + c.winfo_height()), None)
+        cur_pos = next((i for i, c in enumerate(cards) if c._orig_idx == self.drag_state["idx"]), None)
+        if target_pos is not None and cur_pos is not None and target_pos != cur_pos:
+            ci, ti = cards[cur_pos]._orig_idx, cards[target_pos]._orig_idx
+            self.data[key][ci], self.data[key][ti] = self.data[key][ti], self.data[key][ci]
+            self.drag_state["idx"] = ti
+            cards[cur_pos]._orig_idx, cards[target_pos]._orig_idx = ti, ci
+            cards[cur_pos], cards[target_pos] = cards[target_pos], cards[cur_pos]
+            for c in cards:
+                c.pack_forget()
+                c.pack(fill="x", pady=6 if key == "docs" else (5 if key == "stash" else 3))
     def _card_style(self, key, idx, default_border_w=0, default_border_c=BORDER):
         is_dragging = (self.drag_state["key"] == key and self.drag_state["idx"] == idx)
         if is_dragging:

@@ -62,7 +62,8 @@ def process_inventory_excel(input_path=None, base_dir=None, password="skatjsdkfa
     excel = win32.gencache.EnsureDispatch("Excel.Application")
     excel.Visible = False
     excel.DisplayAlerts = False
-
+    wb = None
+    
     try:
         wb = excel.Workbooks.Open(input_path)
         ws = wb.ActiveSheet
@@ -84,7 +85,6 @@ def process_inventory_excel(input_path=None, base_dir=None, password="skatjsdkfa
 
         # 원본(19열)도 아니고 알맞게 삭제된 형식(7열)도 아니면 경고창 띄우고 중단
         if not is_original and not is_cleaned:
-            wb.Close(SaveChanges=False)
             show_format_error_popup("형식이 다릅니다!\n(원본 양식 또는 정리된 양식과 일치하지 않습니다.)")
             raise ValueError(f"엑셀 형식이 다릅니다. 현재 열: {current_headers}")
 
@@ -113,11 +113,14 @@ def process_inventory_excel(input_path=None, base_dir=None, password="skatjsdkfa
             FileFormat=51,
             Password=password
         )
-        wb.Close(SaveChanges=False)
         return output_path
 
     finally:
-        excel.Quit()
+        if wb:
+            try: wb.Close(SaveChanges=False)
+            except Exception: pass
+        try: excel.Quit()
+        except Exception: pass
         pythoncom.CoUninitialize()
 
 
