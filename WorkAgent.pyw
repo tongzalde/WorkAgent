@@ -457,13 +457,14 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
         if self.drag_state["key"] != key or self.drag_state["idx"] is None:
             return
         sc = self._get_scroll_by_key(key)
-        top, py = sc.winfo_rooty(), self.winfo_pointery()
-        step = -1 if py < top + 32 else (1 if py > top + sc.winfo_height() - 32 else 0)
+        vp = sc._parent_canvas
+        top, py = vp.winfo_rooty(), self.winfo_pointery()
+        step = -2 if py < top + 18 else (2 if py > top + vp.winfo_height() - 18 else 0)
         if step:
-            sc._parent_canvas.yview_scroll(step, "units")
+            vp.yview_scroll(step, "units")
             self.update_idletasks()
             self._swap_drag_at(key, py)
-            self.drag_state["job"] = self.after(45, lambda: self._drag_autoscroll(key))
+            self.drag_state["job"] = self.after(20, lambda: self._drag_autoscroll(key))
 
     def _on_drag_motion(self, event, key):
         if self.drag_state["key"] != key or self.drag_state["idx"] is None:
