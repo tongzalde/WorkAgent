@@ -1243,6 +1243,8 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
                 on_delete=lambda idx=i: (self.data["reminders"].pop(idx), save_data(self.data), self.render_reminders()),
                 on_log=lambda txt, rt=rem_time: self.worklog_mgr.add_quick_log(title=txt, category="일정", detail=f"일정 시각: {rt}")
             )
+        self.rem_scroll.update_idletasks()
+        self.rem_scroll._parent_canvas.yview_moveto(0)
         self.render_calendar()
 
     def add_reminder(self):
