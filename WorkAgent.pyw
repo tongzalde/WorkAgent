@@ -510,9 +510,9 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
             command=lambda: open_month_picker(self, self.cur_year, self.cur_month, self.select_month)
         )
         self.month_lbl.pack(side="left")
-        self.selected_reminders_only = tk.BooleanVar(master=self, value=False)
+        self.all_reminders_var = tk.BooleanVar(master=self, value=False)
         ctk.CTkCheckBox(
-            cal_hdr, text="선택한 날짜만 보기", variable=self.selected_reminders_only,
+            cal_hdr, text="전체 날짜 보기", variable=self.all_reminders_var,
             checkbox_width=17, checkbox_height=17, height=20, border_width=2,
             font=("맑은 고딕", 11), command=self.render_reminders,
         ).pack(side="left", padx=(12, 0))
@@ -537,7 +537,7 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
         self.reminder_date_label.pack(side="left")
         rem_bar = ctk.CTkFrame(cal_card, fg_color="transparent")
         rem_bar.pack(fill="x", padx=16, pady=(6, 4))
-        self.hour_cb = ctk.CTkComboBox(rem_bar, values=[f"{h:02d}" for h in range(24)], width=58, height=30, corner_radius=8, fg_color=BG_MAIN, border_color=BORDER, button_color=BG_ELEM)
+        self.hour_cb = ctk.CTkComboBox(rem_bar, values=[f"{h:02d}" for h in range(7, 19)], width=58, height=30, corner_radius=8, fg_color=BG_MAIN, border_color=BORDER, button_color=BG_ELEM)
         self.hour_cb.set("14"); self.hour_cb.pack(side="left", padx=(0, 4))
         self.min_cb = ctk.CTkComboBox(rem_bar, values=[f"{m:02d}" for m in range(0, 60, 5)], width=58, height=30, corner_radius=8, fg_color=BG_MAIN, border_color=BORDER, button_color=BG_ELEM)
         self.min_cb.set("00"); self.min_cb.pack(side="left", padx=(0, 6))
@@ -1227,9 +1227,9 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def render_reminders(self):
         for w in self.rem_scroll.winfo_children(): w.destroy()
-        selected_only = self.selected_reminders_only.get()
+        show_all = self.all_reminders_var.get()
         for i, item in sorted(enumerate(self.data["reminders"]), key=lambda x: x[1]["time"]):
-            if selected_only and item["time"][:10] != self.selected_date:
+            if not show_all and item["time"][:10] != self.selected_date:
                 continue
             c = ctk.CTkFrame(self.rem_scroll, fg_color=BG_ELEM, corner_radius=8); c.pack(fill="x", pady=2)
             ctk.CTkLabel(c, text=item["time"][5:], font=("Segoe UI", 11, "bold"), text_color=TEXT_MUTED if item.get("notified") else BLUE, width=82).pack(side="left", padx=(8, 4), pady=5)
