@@ -82,8 +82,7 @@ def load_data():
             "todos": [], "periodic": [], "reminders": [], "docs": DEFAULT_DOCS,
             "excel_order": [t["id"] for t in EXCEL_TASKS], "stash": [],
             "sticky_notes": [], "sticky_trash": [], "work_logs": [],
-            "last_reset_date": today, "last_reset_week": week_key, "last_reset_month": month_key,
-            "daily_alert_time": "09:00"
+            "last_reset_date": today, "last_reset_week": week_key, "last_reset_month": month_key
         }
         save_data(data)
         return data
@@ -362,12 +361,7 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
         c_box = ctk.CTkFrame(header, fg_color="transparent")
         c_box.pack(side="right", padx=20, pady=10)
         self.autostart_var = tk.BooleanVar(value=check_autostart())
-        ctk.CTkSwitch(c_box, text="시작프로그램", variable=self.autostart_var, font=("맑은 고딕", 12), text_color=TEXT_MUTED, progress_color=BLUE, command=lambda: set_autostart(self.autostart_var.get())).pack(side="right", padx=(15, 0))
-        ctk.CTkButton(c_box, text="저장", width=50, height=28, corner_radius=8, fg_color=BG_ELEM, hover_color=BLUE, font=("맑은 고딕", 12), command=self.save_alert_time).pack(side="right", padx=(6, 0))
-        self.alert_entry = ctk.CTkEntry(c_box, width=62, height=28, corner_radius=8, justify="center", fg_color=BG_MAIN, border_color=BORDER, font=("Segoe UI", 12, "bold"))
-        self.alert_entry.insert(0, self.data.get("daily_alert_time", "09:00"))
-        self.alert_entry.pack(side="right", padx=(6, 0))
-        ctk.CTkLabel(c_box, text="모닝 브리핑", font=("맑은 고딕", 12), text_color=TEXT_MUTED).pack(side="right")
+        ctk.CTkSwitch(c_box, text="윈도우 시작시 자동시작", variable=self.autostart_var, font=("맑은 고딕", 12), text_color=TEXT_MUTED, progress_color=BLUE, command=lambda: set_autostart(self.autostart_var.get())).pack(side="right", padx=(15, 0))
 
         self.content_area = ctk.CTkFrame(self, fg_color="transparent")
         self.content_area.pack(fill="both", expand=True, padx=20, pady=(4, 16))
@@ -1283,15 +1277,6 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
         if lbl and item:
             lbl.configure(text=item["desc"])
 
-    def save_alert_time(self):
-        t = self.alert_entry.get().strip()
-        try:
-            datetime.datetime.strptime(t, "%H:%M")
-            self.data["daily_alert_time"] = t; save_data(self.data)
-            messagebox.showinfo("저장 완료", f"매일 모닝 브리핑 시간이 {t}으로 설정되었습니다.")
-        except ValueError:
-            messagebox.showerror("형식 오류", "HH:MM 형식으로 입력하세요. (예: 09:00)")
-
     def setup_tray(self):
         menu = pystray.Menu(
             pystray.MenuItem("대시보드 열기", lambda: self.after(0, self.deiconify), default=True),
@@ -1321,8 +1306,6 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def check_schedules(self):
         now = datetime.datetime.now()
-        if now.strftime("%H:%M") == self.data.get("daily_alert_time", "09:00") and now.second < 30:
-            self.notify_today()
         now_full, updated = now.strftime("%Y-%m-%d %H:%M"), False
         for rem in self.data["reminders"]:
             if not rem.get("notified") and rem["time"] <= now_full:
