@@ -328,7 +328,7 @@ class StickyNoteWindow(ctk.CTkToplevel):
         self._chrome_visible = True
 
         self.overrideredirect(True)
-        self.attributes("-topmost", bool(self.note.get("pinned", True)))
+        self.attributes("-topmost", bool(self.note.get("pinned", False)))
         self.attributes("-alpha", float(self.note.get("alpha", 0.97)))
 
         if self.note.get("theme") == "mint":
@@ -563,7 +563,7 @@ class StickyNoteWindow(ctk.CTkToplevel):
 
     def _bind_tooltips(self):
         HoverTooltip(self.btn_new, "새 포스트잇 만들기 (Ctrl+N)")
-        HoverTooltip(self.btn_pin, lambda: "항상 위 고정 해제" if self.note.get("pinned", True) else "항상 위 고정")
+        HoverTooltip(self.btn_pin, lambda: "항상 위 고정 해제" if self.note.get("pinned", False) else "항상 위 고정")
         HoverTooltip(self.btn_shade, lambda: "포스트잇 펼치기" if self.note.get("shaded", False) else "제목 줄만 남기고 접기")
         HoverTooltip(self.btn_menu, "색상 · 투명도 · 메뉴")
         HoverTooltip(self.btn_close, "바탕화면에서 숨기기 (목록에 보관)")
@@ -585,7 +585,7 @@ class StickyNoteWindow(ctk.CTkToplevel):
         for btn in (self.btn_new, self.btn_shade, self.btn_menu, self.btn_close):
             btn.configure(bg=t["bar"], fg=t["icon"], activebackground=t["bg"], activeforeground=t["fg"])
 
-        pin_bg = t["bg"] if self.note.get("pinned", True) else t["bar"]
+        pin_bg = t["bg"] if self.note.get("pinned", False) else t["bar"]
         self.btn_pin.configure(bg=pin_bg, fg=t["icon"], activebackground=t["bg"])
 
         # 드롭다운 패널
@@ -854,7 +854,7 @@ class StickyNoteWindow(ctk.CTkToplevel):
             self._schedule_save()
 
     def toggle_pin(self):
-        pinned = not bool(self.note.get("pinned", True))
+        pinned = not bool(self.note.get("pinned", False))
         self.note["pinned"] = pinned
         self.attributes("-topmost", pinned)
         self._apply_theme()
@@ -1178,7 +1178,7 @@ class StickyNotesManager:
             "w": 290,
             "h": 310,
             "alpha": 0.97,
-            "pinned": True,
+            "pinned": False,
             "shaded": False,
             "visible": True,
             "font_size": 11,
@@ -1430,7 +1430,7 @@ class StickyNotesManager:
             status_txt, status_col = "💤 숨김 보관중", TEXT_MUTED
 
         ctk.CTkLabel(meta, text=status_txt, font=("맑은 고딕", 11, "bold"), text_color=status_col).pack(side="left")
-        if note.get("pinned", True) and not is_trash:
+        if note.get("pinned", False) and not is_trash:
             ctk.CTkLabel(meta, text="📌 고정", font=("맑은 고딕", 11), text_color=AMBER).pack(side="left", padx=(8, 0))
         stamp = note.get("deleted_at") if is_trash else note.get("updated_at", "")
         ctk.CTkLabel(meta, text=stamp, font=("Segoe UI", 11), text_color=TEXT_MUTED).pack(side="left", padx=(10, 0))
