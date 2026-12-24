@@ -590,10 +590,26 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
             fg_color=BG_MAIN, border_color=BORDER, font=("맑은 고딕", 12)
         )
         self.doc_search.pack(fill="x")
-        self.doc_search.bind("<KeyRelease>", lambda e: self.render_documents())
+        self._doc_search_job = None
+        self.doc_search.bind("<KeyRelease>", self._on_doc_search_key)
+        self.doc_search.bind("<Return>", lambda e: self._run_doc_search_now())
 
         self.doc_scroll = ctk.CTkScrollableFrame(wrap, fg_color="transparent")
         self.doc_scroll.pack(fill="both", expand=True, padx=20, pady=(2, 16))
+        self.render_documents()
+
+    def _on_doc_search_key(self, event=None):
+        if self._doc_search_job is not None:
+            self.after_cancel(self._doc_search_job)
+        self._doc_search_job = self.after(350, self._run_doc_search_now)
+
+    def _run_doc_search_now(self):
+        if self._doc_search_job is not None:
+            try:
+                self.after_cancel(self._doc_search_job)
+            except Exception:
+                pass
+            self._doc_search_job = None
         self.render_documents()
 
     def render_documents(self):
@@ -601,11 +617,23 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
             w.destroy()
 
         query = self.doc_search.get().strip().lower() if hasattr(self, "doc_search") else ""
+        MAX_DISPLAY = 30
 
-        for idx, doc in enumerate(self.data["docs"]):
-            if query and query not in doc["title"].lower() and query not in doc["path"].lower():
-                continue
+        matched = [
+            (idx, doc) for idx, doc in enumerate(self.data["docs"])
+            if not query or query in doc["title"].lower() or query in doc["path"].lower()
+        ]
 
+        if query and not matched:
+            ctk.CTkLabel(
+                self.doc_scroll,
+                text="검색 결과가 없습니다.",
+                font=("맑은 고딕", 12),
+                text_color=TEXT_MUTED
+            ).pack(pady=24)
+            return
+
+        for idx, doc in matched[:MAX_DISPLAY]:
             style = self._card_style("docs", idx, default_border_w=1)
             card = ctk.CTkFrame(self.doc_scroll, corner_radius=12, **style)
             card._orig_idx = idx
@@ -643,6 +671,15 @@ class WorkAgentApp(ctk.CTk, TkinterDnD.DnDWrapper):
             ).pack(side="right")
 
             self._bind_drag([card, grip, info, lbl_t, lbl_p], "docs", idx)
+
+        hidden_count = len(matched) - MAX_DISPLAY
+        if hidden_count > 0:
+            ctk.CTkLabel(
+                self.doc_scroll,
+                text=f"외 {hidden_count}건이 더 있습니다. 검색어를 입력해 결과를 좁혀보세요.",
+                font=("맑은 고딕", 11),
+                text_color=TEXT_MUTED
+            ).pack(pady=(10, 14))
 
     def add_document(self):
         path = filedialog.askopenfilename(title="추가할 업무 문서 선택")

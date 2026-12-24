@@ -286,7 +286,6 @@ class AutoScrollbar(tk.Frame):
 
     def _is_dragging(self):
         if os.name == "nt":
-            # 윈도우 기본 스크롤바가 버튼 해제 이벤트를 처리할 수 있다.
             left_button = 0x01
             if ctypes.windll.user32.GetSystemMetrics(23):
                 left_button = 0x02
@@ -384,7 +383,6 @@ class StickyNoteWindow(ctk.CTkToplevel):
         self.outer = tk.Frame(self, bd=1, highlightthickness=0)
         self.outer.pack(fill="both", expand=True)
 
-        # 1. 커스텀 상단 타이틀바
         self.title_bar = tk.Frame(self.outer, height=self.SHADE_H)
         self.title_bar.pack(fill="x", side="top")
         self.title_bar.pack_propagate(False)
@@ -425,7 +423,6 @@ class StickyNoteWindow(ctk.CTkToplevel):
         )
         self.btn_pin.pack(side="right", fill="y")
 
-        # 2. 드롭다운 패널
         self.dropdown_panel = tk.Frame(self.outer, bd=0)
 
         self.swatch_row = tk.Frame(self.dropdown_panel, height=34)
@@ -480,12 +477,10 @@ class StickyNoteWindow(ctk.CTkToplevel):
         self.dropdown_bottom_line = tk.Frame(self.dropdown_panel, height=1)
         self.dropdown_bottom_line.pack(fill="x")
 
-        # 3. 본문 영역
         self.body_wrap = tk.Frame(self.outer)
         if not self.note["shaded"]:
             self.body_wrap.pack(fill="both", expand=True)
 
-        # 하단 구분선 + 서식 툴바
         self.bottom_wrap = tk.Frame(self.body_wrap, height=34)
         self.bottom_wrap.pack(fill="x", side="bottom")
         self.bottom_wrap.pack_propagate(False)
@@ -516,7 +511,6 @@ class StickyNoteWindow(ctk.CTkToplevel):
             self._tool_btns.append(tb)
             self._tool_tips.append((tb, tip_txt))
 
-        # 본문과 우측 자동 스크롤바
         self.editor_box = tk.Frame(self.body_wrap)
         self.editor_box.pack(fill="both", expand=True)
 
@@ -534,7 +528,6 @@ class StickyNoteWindow(ctk.CTkToplevel):
         self.v_scroll.set_command(self.text.yview)
         self.text.grid(row=0, column=0, sticky="nsew")
 
-        # 키보드 단축키
         self.text.bind("<KeyRelease>", self._on_text_modified)
         self.text.bind("<Control-z>", self._on_undo)
         self.text.bind("<Control-Z>", self._on_undo)
@@ -548,14 +541,12 @@ class StickyNoteWindow(ctk.CTkToplevel):
         self.text.bind("<Return>", self._on_return_key)
         self.text.bind("<Button-1>", self._on_text_click)
 
-        # 타이틀바 이동 & 더블클릭 접기
         for w in (self.title_bar, self.title_lbl):
             w.bind("<ButtonPress-1>", self._on_title_press)
             w.bind("<B1-Motion>", self._on_title_motion)
             w.bind("<ButtonRelease-1>", self._end_move_resize)
             w.bind("<Double-Button-1>", lambda e: self.toggle_shade())
 
-        # 경계선 리사이즈 시작 & 활성화 클릭 연결
         for w in (self.outer, self.title_bar, self.title_lbl, self.toolbar, self.bottom_wrap, self.editor_box, self.text):
             w.bind("<ButtonPress-1>", self._try_start_edge_resize, add="+")
             w.bind("<B1-Motion>", self._do_resize, add="+")
@@ -588,7 +579,6 @@ class StickyNoteWindow(ctk.CTkToplevel):
         pin_bg = t["bg"] if self.note.get("pinned", False) else t["bar"]
         self.btn_pin.configure(bg=pin_bg, fg=t["icon"], activebackground=t["bg"])
 
-        # 드롭다운 패널
         panel_bg = "#323234" if is_dark else "#FFFFFF"
         panel_fg = "#F4F4F5" if is_dark else "#1F2937"
         panel_hover = "#424245" if is_dark else "#F3F4F6"
@@ -616,7 +606,6 @@ class StickyNoteWindow(ctk.CTkToplevel):
         self.btn_menu_list.configure(bg=panel_bg, fg=panel_fg, activebackground=panel_hover, activeforeground=panel_fg)
         self.btn_menu_trash.configure(bg=panel_bg, fg="#F87171" if is_dark else "#EF4444", activebackground=panel_hover, activeforeground="#FCA5A5" if is_dark else "#DC2626")
 
-        # 본문 & 스크롤바 & 하단 툴바
         self.body_wrap.configure(bg=t["bg"])
         self.editor_box.configure(bg=t["bg"])
         self.v_scroll.set_colors(t["bg"], is_dark)
@@ -658,7 +647,6 @@ class StickyNoteWindow(ctk.CTkToplevel):
         else:
             self.title_lbl.configure(text="")
 
-    # ================= [포커스 기반 주변 위젯 자동 숨김 / 표시] =================
     def _on_window_focus_in(self, event=None):
         if self._hide_chrome_job:
             self.after_cancel(self._hide_chrome_job)
@@ -705,7 +693,6 @@ class StickyNoteWindow(ctk.CTkToplevel):
             self.toolbar_divider.pack_forget()
             self.toolbar.pack_forget()
 
-    # ================= [서식 편집기 · 실행취소(Ctrl+Z) · 글머리기호] =================
     def _on_undo(self, event=None):
         try:
             self.text.edit_undo()
@@ -816,7 +803,6 @@ class StickyNoteWindow(ctk.CTkToplevel):
         self._refresh_title_preview()
         self._schedule_save()
 
-    # ================= [드롭다운 메뉴 · 테마 · 투명도 · 핀 · 쉐이드] =================
     def toggle_dropdown_menu(self):
         if self.note["shaded"]:
             self.toggle_shade()
@@ -885,7 +871,6 @@ class StickyNoteWindow(ctk.CTkToplevel):
         self.withdraw()
         self.manager.on_note_state_changed()
 
-    # ================= [여유로운 8방향 리사이즈 & 자석 스냅 이동] =================
     def _detect_edge_dir_screen(self, rx, ry):
         if self.note.get("shaded") or not self.winfo_exists():
             return None
@@ -1049,7 +1034,6 @@ class StickyNoteWindow(ctk.CTkToplevel):
 
         return nx, ny
 
-    # ================= [직렬화 & 자동 저장] =================
     def _restore_content(self):
         self.text.delete("1.0", "end")
         self.text.insert("1.0", self.note.get("text", ""))
@@ -1145,6 +1129,7 @@ class StickyNotesManager:
         self._board_view = None
         self._board_dirty = False
         self._board_refresh_job = None
+        self._search_job = None
         self.search_entry = None
         self.filter_var = None
         self.stat_lbl = None
@@ -1326,12 +1311,27 @@ class StickyNotesManager:
             fg_color=BG_MAIN, border_color=BORDER, font=("맑은 고딕", 12)
         )
         self.search_entry.pack(side="left", fill="x", expand=True)
-        self.search_entry.bind("<KeyRelease>", lambda e: self.refresh_board())
+        self.search_entry.bind("<KeyRelease>", self._on_search_key)
+        self.search_entry.bind("<Return>", lambda e: self._run_search_now())
 
         self.board_scroll = ctk.CTkScrollableFrame(wrap, fg_color="transparent")
         self.board_scroll.pack(fill="both", expand=True, padx=20, pady=(2, 16))
         self._board_view = wrap
         tk.Misc.bind(wrap, "<Map>", self._schedule_board_refresh, add="+")
+        self.refresh_board()
+
+    def _on_search_key(self, event=None):
+        if self._search_job is not None:
+            self.app.after_cancel(self._search_job)
+        self._search_job = self.app.after(350, self._run_search_now)
+
+    def _run_search_now(self):
+        if self._search_job is not None:
+            try:
+                self.app.after_cancel(self._search_job)
+            except Exception:
+                pass
+            self._search_job = None
         self.refresh_board()
 
     def refresh_board(self):
@@ -1358,6 +1358,7 @@ class StickyNotesManager:
         mode = self.filter_var.get() if self.filter_var else "전체"
         query = self.search_entry.get().strip() if self.search_entry else ""
         pattern = re.compile(re.escape(query), re.IGNORECASE) if query else None
+        MAX_DISPLAY = 30
 
         active_notes = self.data.get("sticky_notes", [])
         trash_notes = self.data.get("sticky_trash", [])
@@ -1382,8 +1383,16 @@ class StickyNotesManager:
                 ctk.CTkLabel(self.board_scroll, text=("\n조건에 맞는 포스트잇이 없습니다." if trash_notes else "\n휴지통이 비어 있습니다."), font=("맑은 고딕", 13), text_color=TEXT_MUTED).pack(pady=40)
                 return
 
-            for note in items:
+            for note in items[:MAX_DISPLAY]:
                 self._render_board_card(note, is_trash=True, pattern=pattern)
+            hidden_count = len(items) - MAX_DISPLAY
+            if hidden_count > 0:
+                ctk.CTkLabel(
+                    self.board_scroll,
+                    text=f"외 {hidden_count}건이 더 있습니다. 검색어를 입력해 결과를 좁혀보세요.",
+                    font=("맑은 고딕", 11),
+                    text_color=TEXT_MUTED
+                ).pack(pady=(10, 14))
             return
 
         items = []
@@ -1405,8 +1414,17 @@ class StickyNotesManager:
             ).pack(pady=40)
             return
 
-        for note in reversed(items):
+        ordered_items = list(reversed(items))
+        for note in ordered_items[:MAX_DISPLAY]:
             self._render_board_card(note, pattern=pattern)
+        hidden_count = len(ordered_items) - MAX_DISPLAY
+        if hidden_count > 0:
+            ctk.CTkLabel(
+                self.board_scroll,
+                text=f"외 {hidden_count}건이 더 있습니다. 검색어를 입력해 결과를 좁혀보세요.",
+                font=("맑은 고딕", 11),
+                text_color=TEXT_MUTED
+            ).pack(pady=(10, 14))
 
     def _render_board_card(self, note, is_trash=False, pattern=None):
         t = NOTE_THEMES.get(note.get("theme", "yellow"), NOTE_THEMES["yellow"])
@@ -1544,4 +1562,3 @@ class StickyNotesManager:
         preview_text.bind("<Configure>", fit_preview)
         preview_text.pack(fill="x", pady=(6, 0))
         show_match()
-

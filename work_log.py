@@ -106,6 +106,7 @@ class WorkLogManager:
         self._tab_view = None
         self._dirty = False
         self._refresh_job = None
+        self._search_job = None
 
         self.stat_lbl = None
         self.month_lbl = None
@@ -225,7 +226,7 @@ class WorkLogManager:
         ctk.CTkCheckBox(
             filter_top, text="전체 날짜에서 검색", variable=self.search_all_var,
             font=("맑은 고딕", 11), text_color=TEXT_MUTED,
-            command=self._render_visible
+            command=lambda: self._render_visible(refresh_calendar=False)
         ).pack(side="right")
 
         self.search_entry = ctk.CTkEntry(
@@ -234,7 +235,8 @@ class WorkLogManager:
             fg_color=BG_CARD, border_color=BORDER, font=("맑은 고딕", 12)
         )
         self.search_entry.pack(fill="x", padx=14, pady=(0, 6))
-        self.search_entry.bind(EVT_KEY, lambda e: self._render_visible())
+        self.search_entry.bind(EVT_KEY, self._on_search_key)
+        self.search_entry.bind("<Return>", lambda e: self._run_search_now())
 
         self.list_scroll = ctk.CTkScrollableFrame(left_panel, fg_color="transparent")
         self.list_scroll.pack(fill="both", expand=True, padx=10, pady=(0, 10))
@@ -307,6 +309,21 @@ class WorkLogManager:
         self._tab_view = wrap
         tk.Misc.bind(wrap, EVT_MAP, self._schedule_refresh, add="+")
         self.refresh_view()
+
+    # ================= [검색 디바운스 제어] =================
+    def _on_search_key(self, event=None):
+        if self._search_job is not None:
+            self.app.after_cancel(self._search_job)
+        self._search_job = self.app.after(350, self._run_search_now)
+
+    def _run_search_now(self):
+        if self._search_job is not None:
+            try:
+                self.app.after_cancel(self._search_job)
+            except Exception:
+                pass
+            self._search_job = None
+        self._render_visible(preserve_detail=True, refresh_calendar=False)
 
     # ================= [달력 제어 및 렌더링] =================
     def change_month(self, delta: int):
@@ -388,20 +405,35 @@ class WorkLogManager:
         if self._dirty and self._refresh_job is None and self._is_visible():
             self._refresh_job = self.app.after_idle(self._render_visible)
 
-    def _render_visible(self, preserve_detail=False):
+    def _reset_scroll(self):
+        if self.list_scroll and hasattr(self.list_scroll, "_parent_canvas"):
+            try:
+                canvas = self.list_scroll._parent_canvas
+                canvas.update_idletasks()
+                canvas.configure(scrollregion=canvas.bbox("all"))
+                canvas.yview_moveto(0)
+            except Exception:
+                pass
+
+    def _render_visible(self, preserve_detail=False, refresh_calendar=True, reset_scroll=True):
         self._refresh_job = None
         if not self._is_visible():
             return
         self._dirty = False
 
-        self._render_calendar()
+        if refresh_calendar:
+            self._render_calendar()
 
         for w in self.list_scroll.winfo_children():
             w.destroy()
 
+        if reset_scroll:
+            self._reset_scroll()
+
         logs = self.data.get("work_logs", [])
         search_all = bool(self.search_all_var.get()) if self.search_all_var else False
         query = self.search_entry.get().strip().lower() if self.search_entry else ""
+        MAX_DISPLAY = 30
 
         day_logs = [x for x in logs if x.get("date") == self.selected_date]
         if self.stat_lbl:
@@ -439,13 +471,16 @@ class WorkLogManager:
                 font=("맑은 고딕", 12), text_color=TEXT_MUTED
             ).pack(pady=36)
             self._sync_detail_panel(None)
+            if reset_scroll:
+                self.app.after_idle(self._reset_scroll)
             return
 
-        if not any(x["id"] == self.selected_log_id for x in filtered):
-            self.selected_log_id = filtered[0]["id"]
+        visible_items = filtered[:MAX_DISPLAY]
+        if not any(x["id"] == self.selected_log_id for x in visible_items):
+            self.selected_log_id = visible_items[0]["id"]
             preserve_detail = False
 
-        for item in filtered:
+        for item in visible_items:
             is_sel = (item["id"] == self.selected_log_id)
             card = ctk.CTkFrame(
                 self.list_scroll,
@@ -493,13 +528,25 @@ class WorkLogManager:
             for w in (card, top, badge_lbl, time_lbl, title_lbl):
                 w.bind(EVT_CLICK, lambda e, lid=item["id"]: self.select_log(lid))
 
+        hidden_count = len(filtered) - MAX_DISPLAY
+        if hidden_count > 0:
+            ctk.CTkLabel(
+                self.list_scroll,
+                text=f"외 {hidden_count}건이 더 있습니다. 검색어를 입력해 결과를 좁혀보세요.",
+                font=("맑은 고딕", 11),
+                text_color=TEXT_MUTED
+            ).pack(pady=(10, 14))
+
         if not preserve_detail:
-            selected_item = next((x for x in filtered if x["id"] == self.selected_log_id), None)
+            selected_item = next((x for x in visible_items if x["id"] == self.selected_log_id), None)
             self._sync_detail_panel(selected_item)
+
+        if reset_scroll:
+            self.app.after_idle(self._reset_scroll)
 
     def select_log(self, log_id: str):
         self.selected_log_id = log_id
-        self._render_visible()
+        self._render_visible(refresh_calendar=False, reset_scroll=False)
 
     def _build_editable_title(self, card, item):
         title = ctk.CTkLabel(
@@ -508,29 +555,20 @@ class WorkLogManager:
             anchor="w", justify="left", wraplength=420
         )
         title.pack(fill="x", padx=12, pady=(0, 8))
-        editor = ctk.CTkEntry(
-            card, height=28, fg_color=BG_MAIN, border_color=BLUE,
-            font=("맑은 고딕", 13, "bold")
-        )
-
-        def enable_edit():
-            if not editor.winfo_manager():
-                title.pack_forget()
-                editor.delete(0, "end")
-                editor.insert(0, item.get("title", ""))
-                editor.pack(fill="x", padx=12, pady=(0, 8))
-            editor.focus_set()
-            editor.select_range(0, "end")
+        editor_holder = [None]
 
         def close_edit():
-            editor.pack_forget()
+            ed = editor_holder[0]
+            if ed is not None and ed.winfo_exists():
+                ed.pack_forget()
             title.configure(text=item.get("title", "(제목 없음)"))
             title.pack(fill="x", padx=12, pady=(0, 8))
 
         def commit_edit(event=None):
-            if not editor.winfo_exists() or not editor.winfo_manager():
+            ed = editor_holder[0]
+            if ed is None or not ed.winfo_exists() or not ed.winfo_manager():
                 return
-            new_title = editor.get().strip()
+            new_title = ed.get().strip()
             old_title = item.get("title", "")
             close_edit()
             if not new_title or new_title == old_title:
@@ -551,11 +589,27 @@ class WorkLogManager:
                 self.detail_title_entry.delete(0, "end")
                 self.detail_title_entry.insert(0, new_title)
             if self.search_entry.get().strip():
-                self.app.after_idle(lambda: self._render_visible(preserve_detail=True))
+                self.app.after_idle(lambda: self._render_visible(preserve_detail=True, refresh_calendar=False, reset_scroll=False))
 
-        editor.bind("<Return>", commit_edit)
-        editor.bind("<FocusOut>", commit_edit)
-        editor.bind("<Escape>", lambda event: close_edit())
+        def enable_edit():
+            ed = editor_holder[0]
+            if ed is None or not ed.winfo_exists():
+                ed = ctk.CTkEntry(
+                    card, height=28, fg_color=BG_MAIN, border_color=BLUE,
+                    font=("맑은 고딕", 13, "bold")
+                )
+                ed.bind("<Return>", commit_edit)
+                ed.bind("<FocusOut>", commit_edit)
+                ed.bind("<Escape>", lambda event: close_edit())
+                editor_holder[0] = ed
+            if not ed.winfo_manager():
+                title.pack_forget()
+                ed.delete(0, "end")
+                ed.insert(0, item.get("title", ""))
+                ed.pack(fill="x", padx=12, pady=(0, 8))
+            ed.focus_set()
+            ed.select_range(0, "end")
+
         return title, enable_edit
 
     def _on_category_selected(self, category):
@@ -644,4 +698,4 @@ class WorkLogManager:
             self.selected_log_id = None
             self.refresh_view()
         else:
-            self._render_visible(preserve_detail=True)
+            self._render_visible(preserve_detail=True, reset_scroll=False)
